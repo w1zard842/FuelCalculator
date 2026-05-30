@@ -1,0 +1,119 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|C:\\Users\\bronx\\source\\repos\\FuelCalculator\\fuelcalculator\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|solutionrelative:fuelcalculator\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|c:\\users\\bronx\\source\\repos\\fuelcalculator\\fuelcalculator\\form2.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|solutionrelative:fuelcalculator\\form2.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|C:\\Users\\bronx\\source\\repos\\FuelCalculator\\fuelcalculator\\form2.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|solutionrelative:fuelcalculator\\form2.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|C:\\Users\\bronx\\source\\repos\\FuelCalculator\\fuelcalculator\\form3.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
+      "RelativeMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|solutionrelative:fuelcalculator\\form3.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|C:\\Users\\bronx\\source\\repos\\FuelCalculator\\fuelcalculator\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|solutionrelative:fuelcalculator\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|c:\\users\\bronx\\source\\repos\\fuelcalculator\\fuelcalculator\\form3.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{0E70EBC3-CE8C-42EC-BB79-9879773A7147}|FuelCalculator\\FuelCalculator.csproj|solutionrelative:fuelcalculator\\form3.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 5,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "Form3.cs",
+              "DocumentMoniker": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form3.cs",
+              "RelativeDocumentMoniker": "FuelCalculator\\Form3.cs",
+              "ToolTip": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form3.cs",
+              "RelativeToolTip": "FuelCalculator\\Form3.cs",
+              "ViewState": "AgIAAEMAAAAAAAAAAAAgwF0AAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-05-23T14:47:23.392Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "Form3.cs [Design]",
+              "DocumentMoniker": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form3.cs",
+              "RelativeDocumentMoniker": "FuelCalculator\\Form3.cs",
+              "ToolTip": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form3.cs [Design]",
+              "RelativeToolTip": "FuelCalculator\\Form3.cs [Design]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-05-23T10:13:42.142Z",
+              "EditorCaption": " [Design]"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "Form2.cs",
+              "DocumentMoniker": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form2.cs",
+              "RelativeDocumentMoniker": "FuelCalculator\\Form2.cs",
+              "ToolTip": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form2.cs",
+              "RelativeToolTip": "FuelCalculator\\Form2.cs",
+              "ViewState": "AgIAAAkBAAAAAAAAAAAYwBoBAAAJAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-05-23T10:12:10.076Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "Form2.cs [Design]",
+              "DocumentMoniker": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form2.cs",
+              "RelativeDocumentMoniker": "FuelCalculator\\Form2.cs",
+              "ToolTip": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form2.cs [Design]",
+              "RelativeToolTip": "FuelCalculator\\Form2.cs [Design]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-05-23T09:48:15.81Z",
+              "EditorCaption": " [Design]"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "Form1.cs",
+              "DocumentMoniker": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form1.cs",
+              "RelativeDocumentMoniker": "FuelCalculator\\Form1.cs",
+              "ToolTip": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form1.cs",
+              "RelativeToolTip": "FuelCalculator\\Form1.cs",
+              "ViewState": "AgIAAHQAAAAAAAAAAAA5wI8AAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-05-23T09:46:49.989Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "Form1.cs [Design]",
+              "DocumentMoniker": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form1.cs",
+              "RelativeDocumentMoniker": "FuelCalculator\\Form1.cs",
+              "ToolTip": "C:\\Users\\bronx\\source\\repos\\FuelCalculator\\FuelCalculator\\Form1.cs [Design]",
+              "RelativeToolTip": "FuelCalculator\\Form1.cs [Design]",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-05-23T09:39:37.406Z",
+              "EditorCaption": " [Design]"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
