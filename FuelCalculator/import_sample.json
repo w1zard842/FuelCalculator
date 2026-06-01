@@ -1,0 +1,32 @@
+[
+  {
+    "Name": "Skoda Octavia 1.6 TDI",
+    "Fuel": 32.5,
+    "Distance": 500.0,
+    "PricePerLiter": 53.80
+  },
+  {
+    "Name": "Toyota RAV4 Hybrid",
+    "Fuel": 48.0,
+    "Distance": 640.0,
+    "PricePerLiter": 56.50
+  },
+  {
+    "Name": "Volkswagen Golf VII",
+    "Fuel": 28.2,
+    "Distance": 480.0,
+    "PricePerLiter": 54.00
+  },
+  {
+    "Name": "BMW 530d xDrive",
+    "Fuel": 55.0,
+    "Distance": 850.0,
+    "PricePerLiter": 57.20
+  },
+  {
+    "Name": "Renault Megane 1.5 dCi",
+    "Fuel": 22.5,
+    "Distance": 450.0,
+    "PricePerLiter": 52.90
+  }
+]
