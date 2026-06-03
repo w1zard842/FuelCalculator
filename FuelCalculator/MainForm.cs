@@ -80,6 +80,22 @@ namespace FuelCalculator
         private CustomDialogForm _activeDialog = null;
         private OverlayForm _activeOverlay = null;
 
+        private Stack<string> _undoStack = new Stack<string>();
+        private ToolTip _toolTip;
+
+        // Navigation
+        private Panel pnlViewsContainer;
+        private Panel pnlViewsContent;
+        private Panel pnlNavBar;
+        private Button btnNavHome;
+        private Button btnNavBack;
+        private Stack<Control> _viewHistory = new Stack<Control>();
+        private Control _currentView;
+        private Panel pnlAboutView;
+        private Panel pnlStatsView;
+        private Panel pnlChartPanel;
+        private Button btnStats;
+
         // Context Menu
         private ContextMenuStrip dgvContextMenu;
         private ToolStripMenuItem menuDelete;
@@ -109,6 +125,72 @@ namespace FuelCalculator
             LoadData();
             UpdateStatistics();
             GenerateSampleFiles();
+
+            this.KeyPreview = true;
+            this.KeyDown += MainForm_KeyDown;
+            
+            _toolTip = new ToolTip();
+            _toolTip.SetToolTip(btnClearAll, GetText("Видалити всі записи з таблиці", "Delete all records from table"));
+            _toolTip.SetToolTip(btnEditVehicle, GetText("Редагувати поточний вибраний запис", "Edit the currently selected record"));
+            _toolTip.SetToolTip(btnDeleteVehicle, GetText("Видалити поточний вибраний запис", "Delete the currently selected record"));
+            _toolTip.SetToolTip(txtInputName, GetText("Введіть назву транспортного засобу", "Enter vehicle name"));
+            _toolTip.SetToolTip(txtInputFuel, GetText("Введіть витрату пального", "Enter fuel consumption"));
+            _toolTip.SetToolTip(txtInputDistance, GetText("Введіть подолану відстань", "Enter traveled distance"));
+            _toolTip.SetToolTip(txtInputPrice, GetText("Введіть вартість за літр", "Enter price per liter"));
+
+            txtInputFuel.TextChanged += ValidateNumericInput;
+            txtInputDistance.TextChanged += ValidateNumericInput;
+            txtInputPrice.TextChanged += ValidateNumericInput;
+        }
+
+        private void ValidateNumericInput(object sender, EventArgs e)
+        {
+            if (sender is TextBox tb)
+            {
+                Panel pnl = tb.Parent as Panel;
+                if (pnl != null)
+                {
+                    if (string.IsNullOrEmpty(tb.Text))
+                    {
+                        tb.BackColor = Color.White;
+                        pnl.BackColor = Color.White;
+                        pnl.Invalidate();
+                        return;
+                    }
+
+                    if (!TryParseDouble(tb.Text, out double val) || val < 0)
+                    {
+                        tb.BackColor = Color.MistyRose;
+                        pnl.BackColor = Color.MistyRose;
+                    }
+                    else
+                    {
+                        tb.BackColor = Color.White;
+                        pnl.BackColor = Color.White;
+                    }
+                    pnl.Invalidate();
+                }
+            }
+        }
+
+        private void MainForm_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Control && e.KeyCode == Keys.Z)
+            {
+                if (_undoStack.Count > 0)
+                {
+                    string json = _undoStack.Pop();
+                    var list = JsonSerializer.Deserialize<List<VehicleModel>>(json);
+                    if (list != null)
+                    {
+                        _vehicles.Clear();
+                        foreach (var item in list) _vehicles.Add(item);
+                        UpdateStatistics();
+                        SaveData();
+                        ShowAlert(GetText("Відновлення (Undo)", "Undo action"), GetText("Попередній стан успішно відновлено.", "Previous state successfully restored."));
+                    }
+                }
+            }
         }
 
         #region Rounded Window and Native Shadow Support
@@ -211,6 +293,11 @@ namespace FuelCalculator
             pnlMenu.Controls.Add(btnNewCalc);
             pnlMenu.Controls.Add(btnImport);
             pnlMenu.Controls.Add(btnExport);
+            
+            btnStats = CreateSidebarButton("Статистика");
+            btnStats.Click += (s, e) => NavigateTo(pnlStatsView);
+            pnlMenu.Controls.Add(btnStats);
+            
             pnlMenu.Controls.Add(btnAbout);
             pnlSidebar.Controls.Add(pnlMenu);
 
@@ -303,6 +390,7 @@ namespace FuelCalculator
             dgvVehicles.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dgvVehicles.CellFormatting += DgvVehicles_CellFormatting;
             dgvVehicles.MouseDown += DgvVehicles_MouseDown;
+            dgvVehicles.RowPrePaint += (s, e) => { e.PaintParts &= ~DataGridViewPaintParts.Focus; };
 
             dgvVehicles.AutoGenerateColumns = false;
             dgvVehicles.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Name", FillWeight = 200, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
@@ -355,9 +443,385 @@ namespace FuelCalculator
             pnlInputs.Controls.Add(btnAddVehicle);
             pnlWorkspace.Controls.Add(pnlInputs);
  
-            this.Controls.Add(pnlWorkspace);
+            pnlWorkspace.Controls.Add(pnlInputs);
+ 
+            InitializeNavigation();
+            
             this.Controls.Add(pnlSidebar);
             this.Controls.Add(pnlTitle);
+        }
+
+        private void InitializeNavigation()
+        {
+            pnlViewsContainer = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(240, 244, 248) };
+            
+            pnlViewsContent = new Panel { Dock = DockStyle.Fill };
+            pnlWorkspace.Dock = DockStyle.Fill;
+            pnlViewsContent.Controls.Add(pnlWorkspace);
+            _currentView = pnlWorkspace;
+
+            pnlViewsContainer.Controls.Add(pnlViewsContent);
+            this.Controls.Add(pnlViewsContainer);
+
+            BuildAboutView();
+            BuildStatsView();
+            UpdateNavButtons();
+        }
+
+        private Panel CreateNavBar()
+        {
+            var pnlTop = new Panel { Height = 60, Dock = DockStyle.Top, BackColor = Color.FromArgb(247, 250, 252) };
+            var btnHome = CreateStyledButton(GetText("Головна", "Home"), "Primary");
+            btnHome.Width = 100;
+            btnHome.Location = new Point(20, 10);
+            btnHome.Click += (s, e) => NavigateHome();
+            
+            var btnBack = CreateStyledButton(GetText("Назад", "Back"), "Secondary");
+            btnBack.Width = 100;
+            btnBack.Location = new Point(130, 10);
+            btnBack.Click += (s, e) => NavigateBack();
+            
+            pnlTop.Controls.Add(btnHome);
+            pnlTop.Controls.Add(btnBack);
+            return pnlTop;
+        }
+
+        private void BuildAboutView()
+        {
+            pnlAboutView = new Panel { BackColor = Color.FromArgb(247, 250, 252), Dock = DockStyle.Fill };
+
+            var pnlDraw = new Panel { Dock = DockStyle.Fill };
+            pnlDraw.Resize += (s, e) => pnlDraw.Invalidate();
+            pnlDraw.Paint += (s, ev) =>
+            {
+                var g = ev.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                g.Clear(Color.FromArgb(247, 250, 252));
+
+                int W = pnlDraw.Width;
+                int H = pnlDraw.Height;
+                int pad = Math.Max(30, W / 15);
+                int cy = 30;
+
+                // ── LOGO ──────────────────────────────────────────────────────
+                int iconSize = 44;
+                int logoX = W / 2 - 100;
+                DrawDropletIcon(g, new Rectangle(logoX, cy, iconSize, iconSize), Color.FromArgb(0, 120, 212));
+                using (var fBold = new Font("Segoe UI", 22, FontStyle.Bold))
+                using (var fReg  = new Font("Segoe UI", 22, FontStyle.Regular))
+                using (var bDark = new SolidBrush(Color.FromArgb(30, 41, 59)))
+                using (var bBlue = new SolidBrush(Color.FromArgb(0, 120, 212)))
+                {
+                    float w1 = g.MeasureString("Fuel", fBold).Width - 8;
+                    float tx = logoX + iconSize + 10;
+                    g.DrawString("Fuel", fBold, bDark, tx, cy + 4);
+                    g.DrawString("Calc", fReg,  bBlue, tx + w1, cy + 4);
+                }
+                cy += iconSize + 8;
+
+                // ── TAGLINE ──────────────────────────────────────────────────
+                string tagline = GetText(
+                    "Розумний облік палива для вашого автопарку",
+                    "Smart fuel tracking for your vehicle fleet");
+                using (var fTag = new Font("Segoe UI", 11, FontStyle.Italic))
+                using (var bTag = new SolidBrush(Color.FromArgb(113, 128, 150)))
+                {
+                    var sz = g.MeasureString(tagline, fTag);
+                    g.DrawString(tagline, fTag, bTag, (W - sz.Width) / 2f, cy);
+                }
+                cy += 28;
+
+                // ── SEPARATOR ────────────────────────────────────────────────
+                using (var pen = new Pen(Color.FromArgb(226, 232, 240), 1))
+                    g.DrawLine(pen, pad, cy, W - pad, cy);
+                cy += 16;
+
+                // ── FEATURE CARDS (2×3 grid) ──────────────────────────────
+                var titlesUA = new[] { "Розрахунок витрат",     "Авто-збереження",           "Двомовний UI",                "Експорт звітів",                "Undo / Відміна",               "Графік і Статистика" };
+                var titlesEN = new[] { "Smart Calculation",     "Auto-Save History",         "Bilingual UI",                "Report Export",                 "Undo Function",                "Chart & Statistics" };
+                var textsUA  = new[] {
+                    "Середня витрата, повна вартість\nі витрати на 100 км — миттєво.",
+                    "Усі дані зберігаються у JSON\nавтоматично. Нічого не загублено.",
+                    "Повна підтримка 🇺🇦 UA та 🇬🇧 EN.\nПеремикайся одним кліком.",
+                    "Excel XLSX з графіком та PDF\nдля швидкого друку та архіву.",
+                    "Натисни Ctrl+Z — і відновиш\nбудь-яке видалення миттєво.",
+                    "Стовпчикова діаграма у реальному\nчасі, що масштабується."
+                };
+                var textsEN  = new[] {
+                    "Avg consumption, total cost\nand per-100km — instantly.",
+                    "All data auto-saved to JSON.\nNothing ever gets lost.",
+                    "Full 🇺🇦 UA and 🇬🇧 EN support.\nSwitch with one click.",
+                    "Excel XLSX with chart & PDF\nready for print and archive.",
+                    "Press Ctrl+Z to instantly undo\nany deletion or clear action.",
+                    "Live bar chart that scales\nto any window size."
+                };
+                var icons = new[] { "📊", "💾", "🌐", "📂", "↩", "📈" };
+
+                string[] titles = !_isEnglish ? titlesUA : titlesEN;
+                string[] texts  = !_isEnglish ? textsUA  : textsEN;
+
+                int cols = 3;
+                int rows = 2;
+                int gapX = 14, gapY = 12;
+                int cardW = (W - pad * 2 - gapX * (cols - 1)) / cols;
+                int cardH = Math.Max(90, (H - cy - 80 - gapY * (rows - 1)) / rows);
+                if (cardH > 130) cardH = 130;
+
+                for (int i = 0; i < 6; i++)
+                {
+                    int col = i % cols;
+                    int row = i / cols;
+                    int cx2 = pad + col * (cardW + gapX);
+                    int cy2 = cy + row * (cardH + gapY);
+                    var cardRect = new Rectangle(cx2, cy2, cardW, cardH);
+
+                    // Card shadow
+                    using (var shadowBrush = new SolidBrush(Color.FromArgb(10, 0, 0, 0)))
+                        g.FillRectangle(shadowBrush, cardRect.X + 2, cardRect.Y + 2, cardRect.Width, cardRect.Height);
+
+                    // Card bg
+                    using (var path = CreateRoundedRect(cardRect, 10))
+                    using (var bgBrush = new SolidBrush(Color.White))
+                        g.FillPath(bgBrush, path);
+
+                    // Left accent stripe
+                    var stripe = new Rectangle(cardRect.X, cardRect.Y + 8, 4, cardRect.Height - 16);
+                    using (var stripePath = CreateRoundedRect(stripe, 2))
+                    using (var stripeB = new SolidBrush(Color.FromArgb(0, 120, 212)))
+                        g.FillPath(stripeB, stripePath);
+
+                    // Icon
+                    using (var fIcon = new Font("Segoe UI Emoji", 16))
+                    using (var bIcon = new SolidBrush(Color.FromArgb(0, 120, 212)))
+                        g.DrawString(icons[i], fIcon, bIcon, cardRect.X + 14, cardRect.Y + 12);
+
+                    // Title
+                    using (var fT = new Font("Segoe UI", 9, FontStyle.Bold))
+                    using (var bT = new SolidBrush(Color.FromArgb(30, 41, 59)))
+                        g.DrawString(titles[i], fT, bT, cardRect.X + 14, cardRect.Y + 38);
+
+                    // Body text
+                    using (var fB = new Font("Segoe UI", 8))
+                    using (var bB = new SolidBrush(Color.FromArgb(100, 116, 139)))
+                    {
+                        var textRect = new RectangleF(cardRect.X + 14, cardRect.Y + 55, cardRect.Width - 20, cardRect.Height - 58);
+                        g.DrawString(texts[i], fB, bB, textRect);
+                    }
+                }
+                cy += rows * cardH + (rows - 1) * gapY + 16;
+
+                // ── SEPARATOR ────────────────────────────────────────────────
+                using (var pen = new Pen(Color.FromArgb(226, 232, 240), 1))
+                    g.DrawLine(pen, pad, cy, W - pad, cy);
+                cy += 10;
+
+                // ── TECH STACK CHIPS ─────────────────────────────────────────
+                string[] chips = { "C#", ".NET 4.7.2", "WinForms", "EPPlus", "PdfSharp", "GDI+" };
+                int chipX = pad;
+                foreach (var chip in chips)
+                {
+                    using (var fC = new Font("Segoe UI", 8, FontStyle.Bold))
+                    {
+                        var sz = g.MeasureString(chip, fC);
+                        int cw = (int)sz.Width + 16;
+                        int ch = 22;
+                        var chipRect = new Rectangle(chipX, cy, cw, ch);
+                        using (var chipPath = CreateRoundedRect(chipRect, 11))
+                        using (var chipBg = new SolidBrush(Color.FromArgb(235, 245, 255)))
+                        using (var chipPen = new Pen(Color.FromArgb(190, 220, 255), 1))
+                        using (var chipText = new SolidBrush(Color.FromArgb(0, 100, 180)))
+                        {
+                            g.FillPath(chipBg, chipPath);
+                            g.DrawPath(chipPen, chipPath);
+                            g.DrawString(chip, fC, chipText, chipRect.X + 8, chipRect.Y + 4);
+                        }
+                        chipX += cw + 8;
+                        if (chipX > W - pad - 60) { chipX = pad; cy += ch + 5; }
+                    }
+                }
+                cy += 32;
+
+                // ── COPYRIGHT ─────────────────────────────────────────────────
+                string copy = GetText(
+                    "© 2026 FuelCalc Pro  •  Ліцензія MIT  •  Навчальний проект",
+                    "© 2026 FuelCalc Pro  •  MIT License  •  Academic Project");
+                using (var fCopy = new Font("Segoe UI", 8))
+                using (var bCopy = new SolidBrush(Color.FromArgb(160, 174, 192)))
+                {
+                    var sz = g.MeasureString(copy, fCopy);
+                    g.DrawString(copy, fCopy, bCopy, (W - sz.Width) / 2f, cy);
+                }
+            };
+
+            pnlAboutView.Controls.Add(pnlDraw);
+            pnlAboutView.Controls.Add(CreateNavBar());
+        }
+
+        private System.Drawing.Drawing2D.GraphicsPath CreateRoundedRect(Rectangle rect, int radius)
+        {
+            var path = new System.Drawing.Drawing2D.GraphicsPath();
+            int d = radius * 2;
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+
+        private void BuildStatsView()
+        {
+            pnlStatsView = new Panel { BackColor = Color.White, Dock = DockStyle.Fill };
+            
+            pnlChartPanel = new Panel { Dock = DockStyle.Fill };
+            var pnlChart = pnlChartPanel;
+            pnlChart.Resize += (s, e) => pnlChart.Invalidate();
+            pnlChart.Paint += (s, e) => 
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                e.Graphics.Clear(Color.White);
+                
+                string title = GetText("Графік витрати палива (л)", "Fuel Consumption Chart (L)");
+                using (var fontTitle = new Font("Segoe UI", 16, FontStyle.Bold))
+                using (var brushTitle = new SolidBrush(Color.FromArgb(45, 55, 72)))
+                {
+                    e.Graphics.DrawString(title, fontTitle, brushTitle, new Point(20, 20));
+                }
+
+                if (_vehicles.Count == 0)
+                {
+                    using (var fontMsg = new Font("Segoe UI", 12))
+                    using (var brushMsg = new SolidBrush(Color.FromArgb(113, 128, 150)))
+                    {
+                        var size = e.Graphics.MeasureString(GetText("Немає даних для графіка", "No data for chart"), fontMsg);
+                        e.Graphics.DrawString(GetText("Немає даних для графіка", "No data for chart"), fontMsg, brushMsg, new Point((pnlChart.Width - (int)size.Width)/2, pnlChart.Height/2));
+                    }
+                    return;
+                }
+
+                int maxBarHeight = pnlChart.Height - 150;
+                if (maxBarHeight < 50) maxBarHeight = 50;
+
+                double maxFuel = 0;
+                foreach(var v in _vehicles) { if (v.Fuel > maxFuel) maxFuel = v.Fuel; }
+                if (maxFuel == 0) maxFuel = 1;
+
+                int gap = 20;
+                int totalWidthNeeded = _vehicles.Count * (50 + gap) - gap;
+                int barWidth = 50;
+                
+                if (totalWidthNeeded > pnlChart.Width - 100)
+                {
+                    barWidth = (pnlChart.Width - 100 - (gap * (_vehicles.Count - 1))) / _vehicles.Count;
+                    if (barWidth < 10) barWidth = 10;
+                    totalWidthNeeded = _vehicles.Count * (barWidth + gap) - gap;
+                }
+
+                int startX = (pnlChart.Width - totalWidthNeeded) / 2;
+                if (startX < 20) startX = 20;
+                int startY = pnlChart.Height - 60;
+
+                for (int i = 0; i < _vehicles.Count; i++)
+                {
+                    var v = _vehicles[i];
+                    int barHeight = (int)((v.Fuel / maxFuel) * maxBarHeight);
+                    var rect = new Rectangle(startX + i * (barWidth + gap), startY - barHeight, barWidth, barHeight);
+                    
+                    using (var brush = new SolidBrush(Color.FromArgb(0, 120, 212)))
+                    {
+                        e.Graphics.FillRectangle(brush, rect);
+                    }
+                    
+                    using (var fontLabel = new Font("Segoe UI", 8))
+                    using (var brushLabel = new SolidBrush(Color.FromArgb(74, 85, 104)))
+                    {
+                        string nameLabel = v.Name.Length > 10 ? v.Name.Substring(0, 10) + ".." : v.Name;
+                        var lblSize = e.Graphics.MeasureString(nameLabel, fontLabel);
+                        e.Graphics.DrawString(nameLabel, fontLabel, brushLabel, new Point(rect.X + (rect.Width - (int)lblSize.Width)/2, startY + 5));
+                        
+                        string valLabel = v.Fuel.ToString("F1");
+                        var valSize = e.Graphics.MeasureString(valLabel, fontLabel);
+                        e.Graphics.DrawString(valLabel, fontLabel, brushLabel, new Point(rect.X + (rect.Width - (int)valSize.Width)/2, rect.Y - 20));
+                    }
+                }
+            };
+
+            pnlStatsView.Controls.Add(pnlChart);
+            pnlStatsView.Controls.Add(CreateNavBar());
+        }
+
+        private void NavigateTo(Control view)
+        {
+            if (_currentView != view)
+            {
+                _viewHistory.Push(_currentView);
+                if (!pnlViewsContent.Controls.Contains(view))
+                {
+                    view.Dock = DockStyle.Fill;
+                    pnlViewsContent.Controls.Add(view);
+                }
+                view.BringToFront();
+                _currentView = view;
+                UpdateNavButtons();
+            }
+        }
+
+        private void NavigateBack()
+        {
+            if (_viewHistory.Count > 0)
+            {
+                var prevView = _viewHistory.Pop();
+                prevView.BringToFront();
+                _currentView = prevView;
+                UpdateNavButtons();
+            }
+        }
+
+        private void NavigateHome()
+        {
+            if (_currentView != pnlWorkspace)
+            {
+                _viewHistory.Clear();
+                pnlWorkspace.BringToFront();
+                _currentView = pnlWorkspace;
+                UpdateNavButtons();
+            }
+        }
+
+        private void UpdateNavButtons()
+        {
+            string homeTxt = GetText("Головна", "Home");
+            string backTxt = GetText("Назад", "Back");
+            
+            // Apply text to any buttons in About and Stats views dynamically
+            if (pnlAboutView != null)
+            {
+                foreach(Control c in pnlAboutView.Controls) {
+                    if (c is Panel p) {
+                        foreach(Control bc in p.Controls) {
+                            if (bc is Button b) {
+                                if (b.Text.Contains("Головна") || b.Text.Contains("Home")) b.Text = homeTxt;
+                                if (b.Text.Contains("Назад") || b.Text.Contains("Back")) b.Text = backTxt;
+                            }
+                        }
+                    }
+                }
+            }
+            if (pnlStatsView != null)
+            {
+                foreach(Control c in pnlStatsView.Controls) {
+                    if (c is Panel p) {
+                        foreach(Control bc in p.Controls) {
+                            if (bc is Button b) {
+                                if (b.Text.Contains("Головна") || b.Text.Contains("Home")) b.Text = homeTxt;
+                                if (b.Text.Contains("Назад") || b.Text.Contains("Back")) b.Text = backTxt;
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         private void ArrangeResponsiveLayout()
@@ -378,29 +842,42 @@ namespace FuelCalculator
             pnlInputs.SetBounds(margin, pnlWorkspace.Height - inputsHeight - margin, pnlWorkspace.Width - margin * 2, inputsHeight);
 
             // Arrange controls inside Inputs Card dynamically
-            int inputCols = 6; // Set to 6 columns (Name: 2, Fuel: 1, Distance: 1, Price: 1, Add Button: 1)
+            int btnAddWidth = 140;
             int totalInputsWidth = pnlInputs.Width - 40; // Subtract padding
-            int colWidth = (totalInputsWidth - 15 * (inputCols - 1)) / inputCols;
+            int remainingWidth = totalInputsWidth - btnAddWidth - 15 * 4; // 4 gaps between 5 elements
+            
+            // We have 4 inputs: Name, Fuel, Distance, Price.
+            // Let Name be 2 parts, others 1 part. Total = 5 parts.
+            int partWidth = remainingWidth / 5;
+            int nameWidth = partWidth * 2;
+            int fuelWidth = partWidth;
+            int distWidth = partWidth;
+            int priceWidth = remainingWidth - nameWidth - fuelWidth - distWidth; // to avoid rounding error
+            
+            int currentX = 20;
 
-            // Name (Span 2x width for larger display)
-            int nameWidth = colWidth * 2 + 15;
-            lblInputNameHeader.Location = new Point(20, 10);
-            pnlInputName.SetBounds(20, 32, nameWidth, 36);
+            // Name
+            lblInputNameHeader.Location = new Point(currentX, 10);
+            pnlInputName.SetBounds(currentX, 32, nameWidth, 36);
+            currentX += nameWidth + 15;
 
             // Fuel
-            lblInputFuelHeader.Location = new Point(20 + nameWidth + 15, 10);
-            pnlInputFuel.SetBounds(20 + nameWidth + 15, 32, colWidth, 36);
+            lblInputFuelHeader.Location = new Point(currentX, 10);
+            pnlInputFuel.SetBounds(currentX, 32, fuelWidth, 36);
+            currentX += fuelWidth + 15;
 
             // Distance
-            lblInputDistanceHeader.Location = new Point(20 + nameWidth + 15 + colWidth + 15, 10);
-            pnlInputDistance.SetBounds(20 + nameWidth + 15 + colWidth + 15, 32, colWidth, 36);
+            lblInputDistanceHeader.Location = new Point(currentX, 10);
+            pnlInputDistance.SetBounds(currentX, 32, distWidth, 36);
+            currentX += distWidth + 15;
 
             // Price
-            lblInputPriceHeader.Location = new Point(20 + nameWidth + 15 + (colWidth + 15) * 2, 10);
-            pnlInputPrice.SetBounds(20 + nameWidth + 15 + (colWidth + 15) * 2, 32, colWidth, 36);
+            lblInputPriceHeader.Location = new Point(currentX, 10);
+            pnlInputPrice.SetBounds(currentX, 32, priceWidth, 36);
+            currentX += priceWidth + 15;
 
             // Button
-            btnAddVehicle.SetBounds(pnlInputs.Width - colWidth - 20, 32, colWidth, 36);
+            btnAddVehicle.SetBounds(currentX, 32, btnAddWidth, 36);
 
             // DataGrid Card positioning in the middle
             int dgY = card1.Bottom + margin;
@@ -411,22 +888,20 @@ namespace FuelCalculator
             lblVehicleListHeader.Location = new Point(20, 18);
             
             // Align action buttons on the right side of header with optimized widths
-            int btnDeleteWidth = 130;
-            int btnEditWidth = 110;
-            int btnClearWidth = 110;
+            int btnDeleteWidth = 135;
+            int btnEditWidth = 115;
+            int btnClearWidth = 115;
             int btnGap = 8;
             btnDeleteVehicle.SetBounds(pnlDataGridContainer.Width - btnDeleteWidth - 20, 12, btnDeleteWidth, 32);
-            btnEditVehicle.SetBounds(pnlDataGridContainer.Width - btnDeleteWidth - btnEditWidth - btnGap - 20, 12, btnEditWidth, 32);
-            btnClearAll.SetBounds(pnlDataGridContainer.Width - btnDeleteWidth - btnEditWidth - btnClearWidth - btnGap * 2 - 20, 12, btnClearWidth, 32);
+            btnEditVehicle.SetBounds(btnDeleteVehicle.Left - btnGap - btnEditWidth, 12, btnEditWidth, 32);
+            btnClearAll.SetBounds(btnEditVehicle.Left - btnGap - btnClearWidth, 12, btnClearWidth, 32);
 
             // Responsive Header Text to prevent overlap on small screens
             string defaultHeader = GetText("Список транспортних засобів", "Vehicle Registry");
             string shortHeader = GetText("Транспортні засоби", "Vehicle Registry");
             lblVehicleListHeader.Text = defaultHeader;
-            int requiredLabelWidth = lblVehicleListHeader.PreferredWidth;
-            int buttonsLeft = pnlDataGridContainer.Width - btnDeleteWidth - btnEditWidth - btnClearWidth - btnGap * 2 - 20;
-
-            if (20 + requiredLabelWidth + 10 > buttonsLeft)
+            
+            if (20 + lblVehicleListHeader.PreferredWidth + 15 > btnClearAll.Left)
             {
                 lblVehicleListHeader.Text = shortHeader;
             }
@@ -736,13 +1211,12 @@ namespace FuelCalculator
             if (btnNewCalc == null) return;
 
             // Navigation
-            btnNewCalc.Text = "  " + GetText("Новий розрахунок", "New Calculation");
-            btnImport.Text = "  " + GetText("Імпорт даних", "Import Data");
-            btnExport.Text = "  " + GetText("Експорт", "Export");
-            btnAbout.Text = "  " + GetText("Про програму", "About App");
-            lblTotalCarsHeader.Text = GetText("Мова / Language", "Language / Мова");
+            btnNewCalc.Text = GetText("Новий розрахунок", "New Calculation");
+            btnImport.Text = GetText("Імпорт даних", "Import Data");
+            btnExport.Text = GetText("Експорт", "Export");
+            btnAbout.Text = GetText("Про програму", "About App");
+            if (btnStats != null) btnStats.Text = GetText("Статистика", "Statistics");
 
-            // Stats Cards
             lblTotalCarsHeader.Text = GetText("Всього авто", "Total Vehicles");
             lblAvgFuelHeader.Text = GetText("Середня витрата", "Average Fuel");
             lblBestResultHeader.Text = GetText("Найкращий результат", "Best Result");
@@ -768,9 +1242,35 @@ namespace FuelCalculator
             lblInputFuelHeader.Text = GetText("Витрата (л)", "Fuel (L)");
             lblInputDistanceHeader.Text = GetText("Відстань (км)", "Distance (km)");
             lblInputPriceHeader.Text = GetText("Ціна (грн/л)", "Price (UAH/L)");
+
             btnAddVehicle.Text = GetText("Додати авто", "Add Vehicle");
 
-            // Refresh grid display
+            lblLangHeader.Text = GetText("Мова / Language", "Language / Мова");
+
+            if (_toolTip != null)
+            {
+                _toolTip.SetToolTip(btnClearAll, GetText("Видалити всі записи з таблиці", "Delete all records from table"));
+                _toolTip.SetToolTip(btnEditVehicle, GetText("Редагувати поточний вибраний запис", "Edit the currently selected record"));
+                _toolTip.SetToolTip(btnDeleteVehicle, GetText("Видалити поточний вибраний запис", "Delete the currently selected record"));
+                _toolTip.SetToolTip(txtInputName, GetText("Введіть назву транспортного засобу", "Enter vehicle name"));
+                _toolTip.SetToolTip(txtInputFuel, GetText("Введіть витрату пального", "Enter fuel consumption"));
+                _toolTip.SetToolTip(txtInputDistance, GetText("Введіть подолану відстань", "Enter traveled distance"));
+                _toolTip.SetToolTip(txtInputPrice, GetText("Введіть вартість за літр", "Enter price per liter"));
+            }
+
+            UpdateNavButtons();
+            
+            if (pnlAboutView != null && pnlAboutView.Controls.Count > 0 && pnlAboutView.Controls[0] is Label aboutLbl)
+            {
+                aboutLbl.Text = GetText(
+                    "FuelCalc Pro — сучасний калькулятор витрати палива.\n\nЦя програма допомагає швидко розраховувати та порівнювати витрати пального для різних транспортних засобів, вести історію розрахунків та експортувати звіти у формати Excel та PDF.",
+                    "FuelCalc Pro — a modern fuel consumption calculator.\n\nThis application helps to quickly calculate and compare fuel consumption for different vehicles, maintain calculation history, and export reports to Excel and PDF formats."
+                );
+            }
+
+            if (pnlChartPanel != null) pnlChartPanel.Invalidate();
+
+            ArrangeResponsiveLayout();
             dgvVehicles.Invalidate();
         }
 
@@ -905,6 +1405,16 @@ namespace FuelCalculator
             }
         }
 
+        private void SaveStateForUndo()
+        {
+            try
+            {
+                string json = JsonSerializer.Serialize(_vehicles);
+                _undoStack.Push(json);
+            }
+            catch { }
+        }
+
         private void SaveData()
         {
             try
@@ -1002,6 +1512,7 @@ namespace FuelCalculator
                 PricePerLiter = price
             };
 
+            SaveStateForUndo();
             _vehicles.Add(vehicle);
 
             txtInputName.Text = string.Empty;
@@ -1035,6 +1546,7 @@ namespace FuelCalculator
                         string.Format(GetText("Ви впевнені, що хочете видалити авто '{0}' зі списку?", "Are you sure you want to delete vehicle '{0}' from the list?"), selected.Name),
                         () =>
                         {
+                            SaveStateForUndo();
                             _vehicles.Remove(selected);
                             UpdateStatistics();
                             SaveData();
@@ -1138,6 +1650,7 @@ namespace FuelCalculator
                     return;
                 }
 
+                SaveStateForUndo();
                 selected.Name = name;
                 selected.Fuel = fuel;
                 selected.Distance = distance;
@@ -1160,6 +1673,7 @@ namespace FuelCalculator
                 GetText("Ви впевнені, що хочете очистити всю історію авто?", "Are you sure you want to clear the entire vehicle history?"),
                 () =>
                 {
+                    SaveStateForUndo();
                     _vehicles.Clear();
                     UpdateStatistics();
                     SaveData();
@@ -1174,6 +1688,7 @@ namespace FuelCalculator
                 GetText("Почати новий розрахунок? Поточні дані будуть стерті.", "Start new calculation? Current data will be erased."),
                 () =>
                 {
+                    SaveStateForUndo();
                     _vehicles.Clear();
                     UpdateStatistics();
                     SaveData();
@@ -1181,34 +1696,32 @@ namespace FuelCalculator
             );
         }
 
+        
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_NCHITTEST = 0x0084;
+            if (m.Msg == WM_NCHITTEST)
+            {
+                int x = (int)(m.LParam.ToInt64() & 0xFFFF);
+                int y = (int)((m.LParam.ToInt64() >> 16) & 0xFFFF);
+                System.Drawing.Point pt = PointToClient(new System.Drawing.Point(x, y));
+                System.Drawing.Size clientSize = ClientSize;
+                
+                if (pt.X >= clientSize.Width - 16 && pt.Y >= clientSize.Height - 16) { m.Result = (IntPtr)17; return; } // HTBOTTOMRIGHT
+                if (pt.X <= 16 && pt.Y >= clientSize.Height - 16) { m.Result = (IntPtr)16; return; } // HTBOTTOMLEFT
+                if (pt.X <= 16 && pt.Y <= 16) { m.Result = (IntPtr)13; return; } // HTTOPLEFT
+                if (pt.X >= clientSize.Width - 16 && pt.Y <= 16) { m.Result = (IntPtr)14; return; } // HTTOPRIGHT
+                if (pt.Y <= 10) { m.Result = (IntPtr)12; return; } // HTTOP
+                if (pt.Y >= clientSize.Height - 10) { m.Result = (IntPtr)15; return; } // HTBOTTOM
+                if (pt.X <= 10) { m.Result = (IntPtr)10; return; } // HTLEFT
+                if (pt.X >= clientSize.Width - 10) { m.Result = (IntPtr)11; return; } // HTRIGHT
+            }
+            base.WndProc(ref m);
+        }
+
         private void BtnAbout_Click(object sender, EventArgs e)
         {
-            var logoPanel = new Panel { Size = new Size(350, 40) };
-            logoPanel.Paint += (s, ev) =>
-            {
-                DrawDropletIcon(ev.Graphics, new Rectangle(0, 5, 28, 28), Color.FromArgb(0, 120, 212));
-                using (var font1 = new Font("Segoe UI Variable Display", 16, FontStyle.Bold))
-                using (var font2 = new Font("Segoe UI Variable Display", 16, FontStyle.Regular))
-                using (var b1 = new SolidBrush(Color.FromArgb(30, 41, 59)))
-                using (var b2 = new SolidBrush(Color.FromArgb(0, 120, 212)))
-                {
-                    ev.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-                    ev.Graphics.DrawString("Fuel", font1, b1, 35, 3);
-                    float fuelWidth = ev.Graphics.MeasureString("Fuel", font1).Width;
-                    ev.Graphics.DrawString("Calc", font2, b2, 35 + fuelWidth - 8, 3);
-                }
-            };
-
-            string message = GetText(
-                "FuelCalc Pro — сучасний калькулятор витрати палива.\n\nЦя програма допомагає швидко розраховувати та порівнювати витрати пального для різних транспортних засобів, вести історію розрахунків та експортувати звіти у формати Excel та PDF.",
-                "FuelCalc Pro — a modern fuel consumption calculator.\n\nThis application helps to quickly calculate and compare fuel consumption for different vehicles, maintain calculation history, and export reports to Excel and PDF formats."
-            );
-
-            var okButton = CreateStyledButton(GetText("ОК", "OK"), "Primary");
-            okButton.Width = 80;
-            okButton.Click += (s, ev) => CloseCustomDialog();
-
-            ShowCustomDialog(logoPanel, message, null, new Control[] { okButton });
+            NavigateTo(pnlAboutView);
         }
 
         #endregion
@@ -1671,6 +2184,7 @@ namespace FuelCalculator
             mergeButton.Click += (s, ev) =>
             {
                 CloseCustomDialog();
+                SaveStateForUndo();
                 foreach (var item in importedList)
                 {
                     _vehicles.Add(item);
@@ -1685,6 +2199,7 @@ namespace FuelCalculator
             replaceButton.Click += (s, ev) =>
             {
                 CloseCustomDialog();
+                SaveStateForUndo();
                 _vehicles.Clear();
                 foreach (var item in importedList)
                 {
